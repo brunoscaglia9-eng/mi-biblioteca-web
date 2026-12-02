@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://qhqutzenbagjlzoferdm.supabase.co; font-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' data: blob: https://qhqutzenbagjlzoferdm.supabase.co">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+
+  <title>Mi Biblioteca</title>
+  <link rel="stylesheet" href="vendor/pdfjs/web/pdf_viewer.css">
+  <link rel="stylesheet" href="styles.css">
+  <script src="vendor/supabase.js"></script>
+  <script src="web-config.js"></script>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Biblioteca">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#2b2420">
+</head>
+<body data-theme="claro">
+
+  <!-- ============ BIBLIOTECA ============ -->
+  <div id="library" class="view">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-icon">📚</span> Mi Biblioteca</div>
+      <button id="addFolderBtn" class="btn primary block">＋ Agregar carpeta</button>
+
+      <div class="side-section">
+        <div class="side-title">Estantes</div>
+        <ul id="shelves" class="side-list"></ul>
+      </div>
+
+      <div class="side-section">
+        <div class="side-title">Categorías <button id="addCatBtn" class="icon-btn" title="Nueva categoría">＋</button></div>
+        <ul id="cats" class="side-list"></ul>
+        <div class="side-hint">Arrastrá un libro sobre una categoría para asignarla.</div>
+      </div>
+
+      <div class="side-section grow folders-section">
+        <div class="side-title">Carpetas <button id="rescanBtn" class="icon-btn" title="Buscar libros nuevos">⟳</button></div>
+        <ul id="folders" class="side-list small"></ul>
+      </div>
+
+      <div id="cloudBox" class="cloud-box"></div>
+    </aside>
+    <div id="sideShade" class="side-shade"></div>
+
+    <main class="lib-main">
+      <header class="lib-header">
+        <button id="menuBtn" class="icon-btn menu-btn" title="Menú">☰</button>
+        <h1 id="shelfTitle">Todos los libros</h1>
+        <div class="lib-tools">
+          <input id="search" type="search" placeholder="Buscar por título…">
+          <select id="sort">
+            <option value="recent">Leídos recientemente</option>
+            <option value="title">Título (A-Z)</option>
+            <option value="progress">Progreso</option>
+            <option value="added">Agregados recientemente</option>
+          </select>
+        </div>
+      </header>
+      <div id="grid" class="grid"></div>
+      <div id="empty" class="empty hidden"></div>
+    </main>
+  </div>
+
+  <!-- ============ LECTOR ============ -->
+  <div id="reader" class="view hidden">
+    <header class="rbar">
+      <button id="backBtn" class="btn ghost">←<span class="lbl"> Biblioteca</span></button>
+      <div id="rTitle" class="rtitle"></div>
+      <div class="pager">
+        <button id="prevBtn" class="icon-btn" title="Página anterior (←)">‹</button>
+        <input id="pageInput" type="number" min="1">
+        <span id="pageTotal">/ 0</span>
+        <button id="nextBtn" class="icon-btn" title="Página siguiente (→)">›</button>
+      </div>
+      <div class="zoom">
+        <button id="zoomOut" class="icon-btn" title="Alejar (Ctrl -)">−</button>
+        <span id="zoomLabel">100%</span>
+        <button id="zoomIn" class="icon-btn" title="Acercar (Ctrl +)">＋</button>
+        <button id="fitBtn" class="btn ghost small" title="Ajustar al ancho">Ajustar</button>
+      </div>
+      <div class="bm-group">
+        <button id="bmBtn" class="btn ghost small" title="Marcar esta página (Ctrl+D)">🔖<span class="lbl"> Marcar</span></button>
+        <button id="bmMenuBtn" class="btn ghost small" title="Ir a un marcador">▾</button>
+      </div>
+      <button id="themeBtn" class="btn ghost small" title="Cambiar modo de lectura">☀<span class="lbl"> Claro</span></button>
+      <button id="panelBtn" class="btn ghost small">📝<span class="lbl"> Notas</span></button>
+    </header>
+
+    <div class="rbody">
+      <div id="viewer"></div>
+      <aside id="panel">
+        <div class="panel-head">
+          <button id="panelClose" class="icon-btn panel-close" title="Cerrar">✕</button>
+          <div class="tabs">
+            <button data-filter="all" class="tab active">Todo</button>
+            <button data-filter="hl" class="tab">Subrayados</button>
+            <button data-filter="note" class="tab">Notas</button>
+            <button data-filter="bm" class="tab">Marcadores</button>
+          </div>
+        </div>
+        <div id="annList" class="ann-list"></div>
+        <div class="panel-foot">
+          <button id="addNoteBtn" class="btn primary block">＋ Nota en esta página</button>
+          <button id="exportBtn" class="btn ghost block small">Exportar notas (.md)</button>
+        </div>
+      </aside>
+    </div>
+    <div class="progress"><div id="progressBar"></div></div>
+  </div>
+
+  <!-- Barra al seleccionar texto -->
+  <div id="selToolbar" class="floating hidden">
+    <button class="dot" data-color="amarillo" title="Subrayar amarillo"></button>
+    <button class="dot" data-color="verde" title="Subrayar verde"></button>
+    <button class="dot" data-color="azul" title="Subrayar azul"></button>
+    <button class="dot" data-color="rosa" title="Subrayar rosa"></button>
+    <span class="sep"></span>
+    <button class="tb-btn" data-act="note">📝 Nota</button>
+    <button class="tb-btn" data-act="copy">Copiar</button>
+  </div>
+
+  <!-- Barra al tocar un subrayado -->
+  <div id="hlToolbar" class="floating hidden">
+    <button class="dot" data-color="amarillo"></button>
+    <button class="dot" data-color="verde"></button>
+    <button class="dot" data-color="azul"></button>
+    <button class="dot" data-color="rosa"></button>
+    <span class="sep"></span>
+    <button class="tb-btn" data-act="note">📝 Nota</button>
+    <button class="tb-btn danger" data-act="delete">Borrar</button>
+  </div>
+
+  <div id="popover" class="popover hidden"></div>
+  <div id="modal" class="modal hidden"><div class="modal-box"></div></div>
+  <div id="toast" class="toast"></div>
+
+  <script type="module" src="web-api.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
